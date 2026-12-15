@@ -3,105 +3,300 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1410">
+<meta name="theme-color" content="#07100c">
+<meta name="description" content="Trap Chips: no poker chips? Track stacks, blinds, the dealer and the pot on your phone.">
 <title>Trap Chips</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Outfit:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#0b1410; --felt:#123526; --felt2:#0e2a1e; --line:rgba(255,255,255,.08); --text:#eef3ee; --dim:#8fa699; --gold:#f2c14e; --red:#e5484d; --green:#3ecf8e; --blue:#4c8dff; }
+  :root {
+    --ink: #07100c;
+    --ink-2: #0c1813;
+    --panel: #11211a;
+    --panel-2: #172c22;
+    --line: rgba(236, 221, 178, .12);
+    --text: #f4efe2;
+    --dim: #a5b3a9;
+    --felt: #0f5a3a;
+    --felt-dark: #083823;
+    --gold: #e9b949;
+    --gold-hi: #ffd978;
+    --gold-lo: #9a7422;
+    --red: #e2483f;
+    --blue: #3d7cf0;
+    --green: #35c47f;
+    --display: "Unbounded", "Arial Black", sans-serif;
+    --body: "Outfit", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+    --ease: cubic-bezier(.22, 1, .36, 1);
+    --bar-h: 168px;
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  body { min-height:100dvh; padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
-  button { font:inherit; color:inherit; border:0; border-radius:14px; padding:14px; background:#1d3a2c; cursor:pointer; font-weight:700; }
-  button:active { transform:scale(.97); }
-  button:disabled { opacity:.35; }
-  input { font:inherit; color:var(--text); background:#0f221a; border:1px solid var(--line); border-radius:12px; padding:12px; width:100%; }
-  .wrap { max-width:560px; margin:0 auto; padding:16px; }
-  h1 { margin:6px 0 14px; font-size:28px; letter-spacing:-.02em; }
-  h1 span { color:var(--gold); }
-  .muted { color:var(--dim); font-size:14px; }
-  .row { display:flex; gap:10px; align-items:center; }
-  .grow { flex:1; }
-  label { display:block; font-size:13px; color:var(--dim); margin:12px 0 6px; }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text); font: 16px/1.45 var(--body); }
+  body { overflow: hidden; touch-action: manipulation; }
+  body::before { /* grain + vignette */
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(120% 70% at 50% 40%, rgba(16, 90, 58, .35), transparent 70%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  #app { position: relative; z-index: 1; height: 100dvh; display: flex; flex-direction: column; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-  /* top bar */
-  .top { position:sticky; top:0; z-index:5; background:linear-gradient(var(--bg) 70%, transparent); padding:12px 16px 18px; }
-  .potbox { max-width:560px; margin:0 auto; background:radial-gradient(120% 140% at 50% 0%, var(--felt), var(--felt2)); border:1px solid var(--line); border-radius:22px; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; }
-  .pot { font-size:34px; font-weight:800; color:var(--gold); line-height:1; }
-  .potlbl { font-size:12px; color:var(--dim); letter-spacing:.12em; text-transform:uppercase; }
-  .street { text-align:right; }
-  .street b { display:block; font-size:18px; }
-  .tools { max-width:560px; margin:10px auto 0; display:flex; gap:8px; }
-  .tools button { flex:1; padding:10px; font-size:14px; background:#13281e; }
+  /* ---------- header ---------- */
+  .hdr { display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 14px 6px; }
+  .logo { font-family: var(--display); font-weight: 900; font-size: 17px; letter-spacing: .02em; display: flex; align-items: center; gap: 8px; margin-right: auto; }
+  .logo .chipmark { width: 26px; height: 26px; }
+  .logo em { font-style: normal; color: var(--gold); }
+  .hbtn { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); transition: transform .15s var(--ease), background .2s; }
+  .hbtn:active { transform: scale(.92); }
+  .meta { padding: 0 16px; display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--text); font-weight: 600; }
 
-  /* players */
-  .players { display:grid; gap:10px; }
-  .p { display:flex; align-items:center; gap:12px; padding:14px; border-radius:18px; background:#102219; border:2px solid transparent; }
-  .p.turn { border-color:var(--gold); background:#1a2f20; box-shadow:0 0 0 4px rgba(242,193,78,.12); }
-  .p.folded { opacity:.4; }
-  .p.out { opacity:.25; }
-  .who { flex:1; min-width:0; }
-  .name { font-weight:800; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .stack { color:var(--dim); font-size:15px; }
-  .stack b { color:var(--text); }
-  .badges { display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; }
-  .bd { font-size:11px; font-weight:800; padding:3px 8px; border-radius:99px; letter-spacing:.04em; }
-  .bd.d { background:#fff; color:#000; }
-  .bd.sb { background:var(--blue); }
-  .bd.bb { background:var(--red); }
-  .bd.ai { background:var(--gold); color:#000; }
-  .bd.f { background:#333; }
-  .bet { min-width:76px; text-align:right; font-weight:800; font-size:18px; color:var(--gold); }
-  .bet small { display:block; color:var(--dim); font-size:11px; font-weight:600; }
+  /* ---------- table ---------- */
+  .stage { position: relative; flex: 1; min-height: 0; margin: 6px 10px calc(var(--bar-h) + 6px); }
+  .rail {
+    position: absolute; inset: 34px 30px; border-radius: 999px;
+    background: linear-gradient(160deg, #2a1a10, #120a06 60%, #2a1a10);
+    box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .8), inset 0 2px 0 rgba(255, 220, 150, .15);
+    padding: 12px;
+  }
+  .felt {
+    container-type: size; position: relative; width: 100%; height: 100%; border-radius: 999px;
+    background:
+      radial-gradient(60% 50% at 50% 45%, #13774b, var(--felt) 55%, var(--felt-dark)),
+      var(--felt);
+    box-shadow: inset 0 0 0 2px rgba(233, 185, 73, .35), inset 0 10px 40px rgba(0, 0, 0, .55);
+    overflow: hidden;
+  }
+  .felt::after { /* inner line like a real table */
+    content: ""; position: absolute; inset: 14%; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .08);
+  }
+  .center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; width: 70%; z-index: 2; pointer-events: none; }
+  .street { font-family: var(--display); font-size: 11px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+  .board { display: flex; justify-content: center; gap: 5px; margin: 8px 0 10px; --cw: clamp(15px, min(7cqw, 9cqh), 28px); }
+  .card { width: var(--cw, 26px); height: calc(var(--cw, 26px) * 1.38); border-radius: 5px; border: 1.5px dashed rgba(255, 255, 255, .22); transition: transform .45s var(--ease), background .3s; }
+  .card.on {
+    border: 0; transform: translateY(-2px);
+    background: repeating-linear-gradient(45deg, #b8322b 0 4px, #c9443b 4px 8px);
+    box-shadow: inset 0 0 0 2px #fff, 0 6px 12px rgba(0, 0, 0, .35);
+  }
+  .potlbl { font-size: 11px; letter-spacing: .2em; color: rgba(255, 255, 255, .6); text-transform: uppercase; }
+  .pot { font-family: var(--display); font-weight: 900; font-size: clamp(22px, min(13cqw, 14cqh), 44px); line-height: 1.05; color: var(--gold-hi); text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+  .pot.bump { animation: bump .45s var(--ease); }
+  @keyframes bump { 40% { transform: scale(1.12); } }
+  .pile { display: flex; justify-content: center; gap: 3px; margin-top: 6px; }
 
-  /* action bar */
-  .bar { position:fixed; left:0; right:0; bottom:0; z-index:6; background:rgba(11,20,16,.96); backdrop-filter:blur(8px); border-top:1px solid var(--line); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
-  .bar .in { max-width:560px; margin:0 auto; }
-  .acts { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:10px; }
-  .fold { background:#3a1517; color:#ffb4b6; }
-  .call { background:var(--green); color:#04150d; font-size:18px; }
-  .raise { background:var(--gold); color:#1a1200; }
-  .allin { background:#2a2410; color:var(--gold); }
-  .rz { display:none; margin-bottom:10px; }
-  .rz.on { display:block; }
-  .quick { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:8px 0; }
-  .quick button { padding:10px 4px; font-size:13px; background:#13281e; }
-  .turnline { text-align:center; font-weight:700; margin-bottom:10px; }
-  .turnline b { color:var(--gold); }
+  /* chips */
+  .chip {
+    --c: var(--red); width: 22px; height: 22px; border-radius: 50%; position: relative; flex: none;
+    background:
+      radial-gradient(circle, var(--c) 0 42%, #fff 43% 48%, var(--c) 49%),
+      var(--c);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, .35), inset 0 0 0 2px rgba(0, 0, 0, .15);
+  }
+  .chip::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: repeating-conic-gradient(#fff 0 12deg, transparent 12deg 45deg); mask: radial-gradient(circle, transparent 62%, #000 63%); -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%); }
+  .chip.g { --c: var(--gold); } .chip.b { --c: #1d1d1f; } .chip.u { --c: var(--blue); } .chip.e { --c: #239b5e; }
+  .stackc { position: relative; width: 22px; height: 30px; }
+  .stackc .chip { position: absolute; left: 0; }
+
+  /* seats */
+  .seat {
+    position: absolute; transform: translate(-50%, -50%); width: var(--sw, 86px);
+    display: flex; flex-direction: column; align-items: center; gap: 3px; z-index: 3;
+    transition: opacity .3s;
+  }
+  .seat > button { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding: 2px; border-radius: 16px; }
+  .ava {
+    width: var(--av, 46px); height: var(--av, 46px); border-radius: 50%; display: grid; place-items: center;
+    font-family: var(--display); font-weight: 800; font-size: calc(var(--av, 46px) * .38); color: #10140f;
+    background: var(--pc, var(--gold)); box-shadow: 0 0 0 3px var(--ink), 0 8px 18px rgba(0, 0, 0, .5);
+    position: relative; transition: transform .3s var(--ease), box-shadow .3s;
+  }
+  .nm { font-weight: 700; font-size: 13px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+  .seat.sm .nm { font-size: 11px; } .seat.sm .stk { font-size: 11px; padding: 1px 6px; } .seat.sm > button, .seat.sm { gap: 2px; }
+  .seat.sm .tag { font-size: 8px; padding: 2px 4px; top: -7px; right: -12px; }
+  .stk { font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: rgba(7, 16, 12, .85); border: 1px solid var(--line); line-height: 1.4; }
+  .seat.turn .ava { transform: scale(1.1); box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--gold), 0 0 30px 6px rgba(233, 185, 73, .45); }
+  .seat.turn .ava::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 2px solid var(--gold); animation: ring 1.4s var(--ease) infinite; }
+  @keyframes ring { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+  .seat.folded, .seat.out { opacity: .38; }
+  .seat.win .ava { animation: win 1s var(--ease) 2; }
+  @keyframes win { 30% { transform: scale(1.25) rotate(-6deg); } 60% { transform: scale(1.1) rotate(4deg); } }
+  .tag { position: absolute; top: -6px; right: -10px; font-family: var(--display); font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 99px; letter-spacing: .04em; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  .tag.sb { background: var(--blue); } .tag.bb { background: var(--red); } .tag.ai { background: var(--gold); color: #1a1200; right: auto; left: -12px; } .tag.f { background: #2b302d; color: var(--dim); right: auto; left: -12px; }
+  .dbtn { position: absolute; z-index: 4; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #111; font-family: var(--display); font-weight: 900; font-size: 11px; display: grid; place-items: center; box-shadow: 0 3px 8px rgba(0, 0, 0, .5), inset 0 0 0 2px #ddd; transform: translate(-50%, -50%); transition: left .6s var(--ease), top .6s var(--ease); }
+  .bet { position: absolute; z-index: 3; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 5px; pointer-events: none; animation: pop .35s var(--ease); }
+  .bet .amt { font-family: var(--mono); font-weight: 600; font-size: 12px; background: rgba(0, 0, 0, .55); padding: 1px 6px; border-radius: 99px; color: var(--gold-hi); }
+  @keyframes pop { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } }
+  .fly { position: fixed; z-index: 50; pointer-events: none; }
+
+  /* ---------- action bar ---------- */
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--ink) 70%, rgba(7, 16, 12, 0));
+  }
+  .bar .in { max-width: 560px; margin: 0 auto; }
+  .who { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding: 0 2px; }
+  .who b { font-family: var(--display); font-size: 15px; font-weight: 800; }
+  .who span { color: var(--dim); font-size: 14px; }
+  .who span strong { color: var(--gold-hi); font-family: var(--mono); }
+  .acts { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 10px; }
+  .btn {
+    height: 60px; border-radius: 18px; font-weight: 700; font-size: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+    background: var(--panel-2); border: 1px solid var(--line); transition: transform .12s var(--ease), filter .2s;
+  }
+  .btn:active:not(:disabled) { transform: scale(.95); }
+  .btn small { font-family: var(--mono); font-size: 13px; font-weight: 600; opacity: .9; margin-top: 2px; }
+  .btn.fold { color: #ffb3ae; background: #2a1312; border-color: rgba(226, 72, 63, .3); }
+  .btn.call { background: linear-gradient(180deg, #3fd68b, #21a865); color: #04170d; border: 0; font-size: 18px; box-shadow: 0 10px 24px -10px rgba(53, 196, 127, .8); }
+  .btn.raise, .btn.primary { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: #1d1300; border: 0; box-shadow: 0 10px 24px -10px rgba(233, 185, 73, .8); }
+  .btn.wide { flex-direction: row; gap: 10px; width: 100%; font-family: var(--display); font-size: 15px; letter-spacing: .02em; }
+
+  /* ---------- sheets ---------- */
+  .scrim { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .55); opacity: 0; transition: opacity .25s; }
+  .scrim.on { opacity: 1; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 88dvh; overflow: auto;
+    background: var(--ink-2); border-top: 1px solid var(--line); border-radius: 26px 26px 0 0;
+    padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
+    transform: translateY(100%); transition: transform .32s var(--ease);
+  }
+  .sheet.on { transform: none; }
+  .sheet .in { max-width: 560px; margin: 0 auto; }
+  .grab { width: 44px; height: 5px; border-radius: 9px; background: rgba(255, 255, 255, .2); margin: 2px auto 12px; }
+  .sh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .sh h2 { margin: 0; font-family: var(--display); font-size: 18px; font-weight: 800; }
+  label.f { display: block; font-size: 13px; color: var(--dim); margin: 14px 0 6px; font-weight: 500; }
+  input.t { width: 100%; height: 52px; font: 600 17px var(--body); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; }
+  input.t.num { font-family: var(--mono); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .gap { height: 14px; }
+  .menu { display: grid; gap: 8px; }
+  .mi { display: flex; align-items: center; gap: 14px; height: 58px; padding: 0 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); font-weight: 600; text-align: left; }
+  .mi .i { color: var(--gold); }
+  .mi.danger { color: #ffb3ae; } .mi.danger .i { color: var(--red); }
+  .hist { font-size: 14px; color: var(--dim); max-height: 40dvh; overflow: auto; background: var(--panel); border-radius: 14px; padding: 12px 14px; line-height: 1.7; }
+
+  /* raise sheet */
+  .rzamt { text-align: center; font-family: var(--display); font-weight: 900; font-size: 44px; color: var(--gold-hi); margin: 4px 0; }
+  .rzsub { text-align: center; color: var(--dim); font-size: 14px; }
+  input[type=range] { width: 100%; height: 44px; accent-color: var(--gold); margin: 10px 0; }
+  .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .quick .btn { height: 48px; font-size: 14px; }
 
   /* showdown */
-  .pots { display:grid; gap:12px; }
-  .potcard { background:#102219; border-radius:18px; padding:14px; border:1px solid var(--line); }
-  .pick { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  .pick button { padding:10px 14px; background:#13281e; }
-  .pick button.sel { background:var(--gold); color:#000; }
-  .setup-p { display:flex; gap:8px; margin-bottom:8px; }
-  .setup-p button { padding:0 16px; background:#2a1416; }
-  .big { width:100%; padding:16px; font-size:18px; background:var(--gold); color:#1a1200; margin-top:16px; }
-  .ghost { background:#13281e; }
-  .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); background:var(--gold); color:#000; font-weight:800; padding:10px 16px; border-radius:99px; z-index:9; opacity:0; transition:opacity .2s; pointer-events:none; }
-  .toast.on { opacity:1; }
-  .log { margin-top:18px; font-size:13px; color:var(--dim); }
+  .potcard { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin-bottom: 10px; }
+  .potcard .ttl { display: flex; justify-content: space-between; font-weight: 700; }
+  .potcard .ttl .num { color: var(--gold-hi); }
+  .pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .pk { min-height: 48px; padding: 0 16px 0 6px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); display: flex; align-items: center; gap: 8px; font-weight: 600; transition: background .2s, transform .12s; }
+  .pk .mini { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 800 13px var(--display); color: #10140f; background: var(--pc); }
+  .pk[aria-pressed=true] { background: var(--gold); color: #1d1300; border-color: transparent; }
+  .pk:active { transform: scale(.95); }
+
+  /* toast */
+  .toast { position: fixed; left: 50%; top: calc(92px + env(safe-area-inset-top)); white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; z-index: 60; transform: translate(-50%, -20px); opacity: 0; background: var(--gold); color: #1d1300; font-weight: 700; padding: 10px 18px; border-radius: 99px; transition: transform .3s var(--ease), opacity .3s; pointer-events: none; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  .toast.on { transform: translate(-50%, 0); opacity: 1; }
+
+  /* ---------- setup ---------- */
+  .setup { overflow: auto; height: 100dvh; padding: calc(24px + env(safe-area-inset-top)) 18px 40px; }
+  .setup .in { max-width: 520px; margin: 0 auto; }
+  .hero { text-align: center; padding: 18px 0 8px; }
+  .hero .bigchip { width: 92px; height: 92px; margin: 0 auto 14px; animation: spin 9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hero h1 { margin: 0; font-family: var(--display); font-weight: 900; font-size: clamp(38px, 12vw, 58px); line-height: .92; letter-spacing: -.02em; }
+  .hero h1 em { display: block; font-style: normal; color: var(--gold); }
+  .hero p { color: var(--dim); margin: 12px auto 0; max-width: 30ch; }
+  .card2 { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 16px; margin-top: 18px; }
+  .card2 h3 { margin: 0 0 4px; font-family: var(--display); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+  .prow { display: flex; align-items: center; gap: 10px; margin-top: 10px; animation: rise .4s var(--ease) both; animation-delay: calc(var(--k) * 40ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  .prow .ava { --av: 40px; flex: none; }
+  .prow input { flex: 1; }
+  .xbtn { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--dim); background: var(--panel-2); }
+  .add { width: 100%; height: 50px; margin-top: 12px; border-radius: 14px; border: 1.5px dashed rgba(233, 185, 73, .45); color: var(--gold); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+  @media (min-width: 700px) { .rail { inset: 40px 70px; } }
+  /* short landscape phones: actions move to a side column so the table keeps its height */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .hdr { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 2px; }
+    .stage { margin: 2px calc(244px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left)); }
+    .rail { inset: 26px 36px; padding: 9px; }
+    .bar { left: auto; top: 84px; width: 236px; display: flex; flex-direction: column; justify-content: flex-end;
+      padding: 8px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) 10px;
+      background: linear-gradient(to left, var(--ink) 75%, rgba(7, 16, 12, 0)); }
+    .bar .in { width: 100%; }
+    .acts { grid-template-columns: 1fr 1fr; }
+    .acts .call { grid-column: 1 / -1; grid-row: 1; }
+    .btn { height: 52px; }
+    /* sheets become a right-hand panel */
+    .sheet { left: auto; top: 0; width: min(420px, 62vw); max-height: none; border-radius: 26px 0 0 26px; border-top: 0; border-left: 1px solid var(--line);
+      padding: calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 12px 18px; transform: translateX(100%); }
+    .sheet.on { transform: none; }
+    .grab { display: none; }
+    .sh { margin-bottom: 4px; }
+    .rzamt { font-size: 30px; margin: 0; }
+    .rzsub { font-size: 13px; }
+    input[type=range] { margin: 0; }
+    label.f { margin: 6px 0 4px; }
+    input.t { height: 44px; }
+    .quick .btn { height: 44px; }
+    .gap { height: 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 </style>
 </head>
 <body>
 <div id="app"></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-blinds" viewBox="0 0 24 24"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z"/></symbol>
+  </defs>
+</svg>
 
 <script>
 const STREETS = ["Preflop", "Flop", "Turn", "River"];
+const BOARD = [0, 3, 4, 5];
+const COLORS = ["#e9b949", "#ff7a59", "#5cc8ff", "#a6e86b", "#ff6fae", "#b79cff", "#ffd36b", "#4fe0c0", "#f2f2f2", "#ff9f43"];
 const KEY = "trapchips.v1";
-let S = load() || null;      // game state
-let hist = [];               // undo snapshots
-let sel = {};                // showdown selections per pot
+let S = load() || null;
+let hist = [];
+let sel = {};
+let lastPot = 0;
 
 const $ = s => document.querySelector(s);
 const money = n => "$" + (Math.round(n * 100) / 100).toLocaleString();
+const ico = (n, cls = "i") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const buzz = (ms = 12) => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
 function snap() { hist.push(JSON.stringify(S)); if (hist.length > 80) hist.shift(); }
-function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 1600); }
-function log(t) { S.log.unshift(t); S.log = S.log.slice(0, 12); }
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 1800); }
+function log(t) { S.log.unshift(t); S.log = S.log.slice(0, 40); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+const colorOf = i => COLORS[i % COLORS.length];
+const initial = n => (String(n).trim()[0] || "?").toUpperCase();
 
-/* ---------- helpers ---------- */
+/* ---------- game logic ---------- */
 const P = () => S.players;
 const inHand = p => !p.out && !p.folded;
 const canAct = p => inHand(p) && !p.allIn;
@@ -113,11 +308,10 @@ function nextIdx(from, test) {
 }
 const needs = p => canAct(p) && (!p.acted || p.bet < S.currentBet);
 
-/* ---------- hand flow ---------- */
 function startHand() {
   P().forEach(p => { p.out = p.stack <= 0; Object.assign(p, { bet: 0, total: 0, folded: false, allIn: false, acted: false }); });
   const live = P().filter(p => !p.out);
-  if (live.length < 2) { S.phase = "over"; render(); return; }
+  if (live.length < 2) { S.phase = "over"; save(); render(); return; }
   S.dealer = S.hand === 0 && !P()[S.dealer]?.out ? S.dealer : nextIdx(S.dealer, p => !p.out);
   S.hand++;
   let sb, bb;
@@ -140,12 +334,13 @@ function put(i, amt) {
   if (p.stack === 0) p.allIn = true;
 }
 function act(type, raiseTo) {
-  snap();
+  closeSheet();
+  snap(); buzz();
   const p = P()[S.turn];
   const toCall = S.currentBet - p.bet;
   if (type === "fold") { p.folded = true; log(`${p.name} folds`); }
-  else if (type === "call") { put(S.turn, toCall); log(toCall > 0 ? `${p.name} calls ${money(Math.min(toCall, p.stack + toCall))}` : `${p.name} checks`); }
-  else { // raise or allin
+  else if (type === "call") { const before = p.stack; put(S.turn, toCall); log(toCall > 0 ? `${p.name} calls ${money(Math.min(toCall, before))}` : `${p.name} checks`); }
+  else {
     const target = type === "allin" ? p.bet + p.stack : raiseTo;
     const raiseBy = target - S.currentBet;
     put(S.turn, target - p.bet);
@@ -162,7 +357,6 @@ function act(type, raiseTo) {
   if (nxt === -1) advance(); else { S.turn = nxt; save(); render(); }
 }
 function advance() {
-  // betting round done
   const actors = P().filter(canAct);
   if (S.street === 3 || actors.length < 2) {
     if (actors.length < 2 && S.street < 3) log(`Run it out: no more betting`);
@@ -176,12 +370,12 @@ function advance() {
   save(); render();
 }
 function winUncontested(w) {
-  const amt = pot();
+  const amt = pot(), wi = P().indexOf(w);
   w.stack += amt;
   P().forEach(p => { p.bet = 0; p.total = 0; });
   log(`${w.name} wins ${money(amt)}`);
-  toast(`${w.name} wins ${money(amt)}`);
   S.phase = "done"; save(); render();
+  celebrate([wi], `${w.name} wins ${money(amt)}`);
 }
 function buildPots() {
   const levels = [...new Set(P().filter(inHand).map(p => p.total))].sort((a, b) => a - b);
@@ -196,32 +390,80 @@ function buildPots() {
     }
     prev = L;
   });
-  // folded money above the top level goes to the top pot
   const extra = P().reduce((a, p) => a + Math.max(0, p.total - prev), 0);
   if (extra && pots.length) pots[pots.length - 1].amt += extra;
   return pots;
 }
 function showdown() {
   S.pots = buildPots();
-  // pots with one eligible player pay out right away (uncalled bets)
   S.pots = S.pots.filter(pt => { if (pt.elig.length === 1) { P()[pt.elig[0]].stack += pt.amt; log(`${P()[pt.elig[0]].name} gets back ${money(pt.amt)}`); return false; } return true; });
   P().forEach(p => (p.bet = 0));
   sel = {};
   if (!S.pots.length) { P().forEach(p => (p.total = 0)); S.phase = "done"; }
   else S.phase = "showdown";
+  S.street = 3;
   save(); render();
 }
 function payPots() {
-  snap();
+  snap(); buzz(25);
+  const winners = new Set();
   S.pots.forEach((pt, k) => {
     const ws = (sel[k] || []).slice().sort((a, b) => ((a - S.dealer + P().length) % P().length) - ((b - S.dealer + P().length) % P().length));
     const share = Math.floor(pt.amt / ws.length), rem = pt.amt - share * ws.length;
-    ws.forEach((i, j) => (P()[i].stack += share + (j === 0 ? rem : 0)));
+    ws.forEach((i, j) => { P()[i].stack += share + (j === 0 ? rem : 0); winners.add(i); });
     log(`${ws.map(i => P()[i].name).join(" & ")} win${ws.length > 1 ? "" : "s"} ${money(pt.amt)}`);
   });
-  toast("Pot paid");
+  const total = S.pots.reduce((a, p) => a + p.amt, 0);
   P().forEach(p => (p.total = 0));
-  S.pots = []; S.phase = "done"; save(); render();
+  S.pots = []; S.phase = "done"; closeSheet(); save(); render();
+  celebrate([...winners], winners.size > 1 ? `Split ${money(total)}` : `${P()[[...winners][0]].name} wins ${money(total)}`);
+}
+
+/* ---------- table layout ---------- */
+function geometry(n) {
+  const st = $(".stage"); if (!st) return null;
+  const W = st.clientWidth, H = st.clientHeight, cx = W / 2, cy = H / 2;
+  // size seats to the room each one gets on the rail, then space them by equal arc length
+  let sw = 96, av = 50, sm = false, rx, ry, pts, L;
+  for (let pass = 0; pass < 3; pass++) {
+    const bh = av + (sm ? 36 : 44);
+    rx = W / 2 - sw / 2 + 4; ry = H / 2 - bh / 2;
+    pts = [{ t: Math.PI / 2, d: 0 }]; L = 0;
+    const N = 720;
+    for (let k = 1; k <= N; k++) {
+      const t0 = Math.PI / 2 + ((k - 1) * 2 * Math.PI) / N, t1 = Math.PI / 2 + (k * 2 * Math.PI) / N;
+      L += Math.hypot(rx * (Math.cos(t1) - Math.cos(t0)), ry * (Math.sin(t1) - Math.sin(t0)));
+      pts.push({ t: t1, d: L });
+    }
+    const per = L / n;
+    sw = Math.max(62, Math.min(96, per - 12));
+    av = Math.round(Math.max(30, Math.min(50, Math.min(sw * .55, per * .42))));
+    sm = av < 40;
+  }
+  const bh = av + (sm ? 36 : 44);
+  const seats = [];
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    const target = (i * L) / n;
+    while (k < pts.length - 1 && pts[k + 1].d < target) k++;
+    const p0 = pts[k], p1 = pts[Math.min(k + 1, pts.length - 1)];
+    const a = p0.t + (p1.t - p0.t) * ((target - p0.d) / Math.max(1e-6, p1.d - p0.d));
+    const x = cx + rx * Math.cos(a), y = cy + ry * Math.sin(a);
+    const len = Math.hypot(cx - x, cy - y) || 1, ux = (cx - x) / len, uy = (cy - y) / len; // toward center
+    const reach = Math.abs(ux) * (sw / 2 + 8) + Math.abs(uy) * (bh / 2 + 14);           // clear of the seat box
+    const ax = x, ay = y - bh / 2 + av / 2;                                               // avatar center
+    seats.push({ x, y, a,
+      bx: x + ux * reach + (Math.abs(ux) > .6 ? ux * 14 : 0), by: y + uy * reach,
+      dx: ax + ux * av * .28 - uy * av * .74, dy: ay + uy * av * .28 + ux * av * .74 });
+  }
+  return { W, H, cx, cy, sw, av, sm, seats };
+}
+function chipStack(amount) {
+  const kinds = ["", "g", "u", "b", "e"];
+  const n = Math.max(1, Math.min(5, Math.ceil(Math.log10(amount + 1) * 1.6)));
+  let h = "";
+  for (let k = 0; k < n; k++) h += `<span class="chip ${kinds[(k + Math.round(amount)) % kinds.length]}" style="top:${8 - k * 4}px"></span>`;
+  return `<span class="stackc">${h}</span>`;
 }
 
 /* ---------- UI ---------- */
@@ -230,110 +472,307 @@ function render() {
   if (!S || S.phase === "setup") return renderSetup(app);
   const cur = S.phase === "bet" ? P()[S.turn] : null;
   const potAmt = S.phase === "showdown" ? S.pots.reduce((a, p) => a + p.amt, 0) : pot();
-  let h = `<div class="top"><div class="potbox"><div><div class="potlbl">Pot</div><div class="pot">${money(potAmt)}</div></div>
-    <div class="street"><span class="muted">Hand ${S.hand} · Blinds ${money(S.sb)}/${money(S.bb)}</span><b>${S.phase === "bet" ? STREETS[S.street] : S.phase === "showdown" ? "Showdown" : S.phase === "over" ? "Game over" : "Hand over"}</b></div></div>
-    <div class="tools"><button onclick="undo()" ${hist.length ? "" : "disabled"}>↶ Undo</button><button onclick="editBlinds()">Blinds</button><button onclick="addPlayer()">+ Player</button><button onclick="newGame()">New game</button></div></div>
-    <div class="wrap"><div class="players">`;
+  const showStreet = S.phase === "bet" ? STREETS[S.street] : S.phase === "showdown" ? "Showdown" : S.phase === "over" ? "Game over" : "Hand over";
+  const cards = S.phase === "bet" ? BOARD[S.street] : S.phase === "showdown" ? 5 : 0;
+  app.innerHTML = `
+    <header class="hdr">
+      <div class="logo"><svg class="chipmark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#e9b949"/><circle cx="20" cy="20" r="18" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="5 9.1"/><circle cx="20" cy="20" r="10" fill="#c9952f" stroke="#fff" stroke-width="1.5"/></svg>TRAP <em>CHIPS</em></div>
+      <button class="hbtn" onclick="undo()" ${hist.length ? "" : "disabled"} aria-label="Undo last action">${ico("undo")}</button>
+      <button class="hbtn" onclick="openMenu()" aria-label="Menu">${ico("menu")}</button>
+    </header>
+    <div class="meta"><span>Hand <b class="num">${S.hand}</b></span><span>Blinds <b class="num">${money(S.sb)} / ${money(S.bb)}</b></span></div>
+    <main class="stage" id="stage" aria-label="Poker table">
+      <div class="rail"><div class="felt">
+        <div class="center">
+          <div class="street">${showStreet}</div>
+          <div class="board" aria-hidden="true">${[0, 1, 2, 3, 4].map(k => `<span class="card ${k < cards ? "on" : ""}" style="transition-delay:${k * 60}ms"></span>`).join("")}</div>
+          <div class="potlbl">Pot</div>
+          <div class="pot num" id="pot" aria-live="polite">${money(potAmt)}</div>
+        </div>
+      </div></div>
+      <div id="seats"></div>
+    </main>
+    ${bar(cur)}`;
+  placeSeats(cur);
+  if (potAmt > lastPot) { const el = $("#pot"); el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+  lastPot = potAmt;
+}
+function placeSeats(cur) {
+  const g = geometry(P().length); if (!g) return;
+  const live = S.phase === "bet" || S.phase === "showdown";
+  let h = "";
   P().forEach((p, i) => {
-    const b = [];
-    if (i === S.dealer) b.push('<span class="bd d">DEALER</span>');
-    if (S.phase === "bet" && i === S.sbIdx) b.push('<span class="bd sb">SB</span>');
-    if (S.phase === "bet" && i === S.bbIdx) b.push('<span class="bd bb">BB</span>');
-    if (p.allIn && !p.folded && S.phase !== "done") b.push('<span class="bd ai">ALL IN</span>');
-    if (p.folded && S.phase !== "done") b.push('<span class="bd f">FOLDED</span>');
-    if (p.out) b.push('<span class="bd f">OUT</span>');
-    h += `<div class="p ${cur === p ? "turn" : ""} ${p.folded && S.phase !== "done" ? "folded" : ""} ${p.out ? "out" : ""}" onclick="editPlayer(${i})">
-      <div class="who"><div class="name">${esc(p.name)}</div><div class="stack">Stack <b>${money(p.stack)}</b></div><div class="badges">${b.join("")}</div></div>
-      <div class="bet">${p.bet ? money(p.bet) : ""}<small>${p.bet ? "bet" : ""}</small></div></div>`;
+    const s = g.seats[i];
+    const tags = [];
+    if (S.phase === "bet" && i === S.sbIdx) tags.push('<span class="tag sb">SB</span>');
+    if (S.phase === "bet" && i === S.bbIdx) tags.push('<span class="tag bb">BB</span>');
+    if (p.allIn && live && !p.folded) tags.push('<span class="tag ai">ALL IN</span>');
+    else if (p.folded && live) tags.push('<span class="tag f">FOLD</span>');
+    else if (p.out) tags.push('<span class="tag f">OUT</span>');
+    const cls = [cur === p ? "turn" : "", p.folded && live ? "folded" : "", p.out ? "out" : ""].join(" ");
+    h += `<div class="seat ${cls}${g.sm ? " sm" : ""}" id="seat${i}" style="left:${s.x}px;top:${s.y}px;--sw:${g.sw}px;--av:${g.av}px;--pc:${colorOf(i)}">
+      <button onclick="editPlayer(${i})" aria-label="${esc(p.name)}, stack ${money(p.stack)}${cur === p ? ", to act" : ""}. Tap to edit">
+        <span class="ava">${esc(initial(p.name))}${tags.join("")}</span>
+        <span class="nm">${esc(p.name)}</span>
+        <span class="stk num">${money(p.stack)}</span>
+      </button></div>`;
+    if (p.bet > 0) h += `<div class="bet" data-i="${i}" style="left:${s.bx}px;top:${s.by}px">${chipStack(p.bet)}<span class="amt num">${money(p.bet)}</span></div>`;
   });
-  h += `</div><div class="log">${S.log.map(esc).join("<br>")}</div><p class="muted">Tap a player to rename, change their stack (rebuy) or remove them.</p></div>`;
-  app.innerHTML = h + bar(cur);
+  const d = g.seats[S.dealer];
+  if (d) h += `<div class="dbtn" style="left:${d.dx}px;top:${d.dy}px" aria-label="Dealer button">D</div>`;
+  $("#seats").innerHTML = h;
+  clearCenter();
+}
+// keep the pot, street, board and every seat readable: each bet takes the free spot nearest its default
+function clearCenter() {
+  const stage = $(".stage"); if (!stage) return;
+  const o = stage.getBoundingClientRect();
+  const rel = r => ({ l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top });
+  const txt = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+  const obs = [];
+  const cparts = [...document.querySelectorAll(".card")].map(e => e.getBoundingClientRect());
+  for (const q of [".street", ".pot", ".potlbl"]) { const e = $(q); if (e) cparts.push(txt(e)); }
+  if (cparts.length) { const c = cparts.map(rel); obs.push({ l: Math.min(...c.map(r => r.l)) - 6, r: Math.max(...c.map(r => r.r)) + 6, t: Math.min(...c.map(r => r.t)) - 4, b: Math.max(...c.map(r => r.b)) + 4, w: 3 }); }
+  document.querySelectorAll(".seat").forEach(e => {
+    for (const r of [e.querySelector(".ava").getBoundingClientRect(), txt(e.querySelector(".nm")), e.querySelector(".stk").getBoundingClientRect()]) { const q = rel(r); obs.push({ l: q.l - 3, r: q.r + 3, t: q.t - 3, b: q.b + 3, w: 2 }); }
+  });
+  const d = $(".dbtn"); if (d) { const q = rel(d.getBoundingClientRect()); obs.push({ ...q, w: 2 }); }
+  const felt = rel($(".felt").getBoundingClientRect());
+  const g = geometry(P().length);
+  const area = (a, c) => Math.max(0, Math.min(a.r, c.r) - Math.max(a.l, c.l)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.t, c.t));
+  document.querySelectorAll(".bet").forEach(el => {
+    const s = g.seats[+el.dataset.i];
+    const x0 = parseFloat(el.style.left), y0 = parseFloat(el.style.top);
+    const hw = el.offsetWidth / 2 + 2, hh = el.offsetHeight / 2 + 2;
+    const ax = s.x, ay = s.y - (g.av + (g.sm ? 36 : 44)) / 2 + g.av / 2; // avatar center
+    const base = Math.atan2(g.cy - ay, g.cx - ax), R0 = Math.hypot(x0 - ax, y0 - ay);
+    let best = null;
+    for (const da of [0, .25, -.25, .5, -.5, .8, -.8, 1.1, -1.1]) for (const dr of [0, 10, -10, 20, -20, 32, 44, -30]) {
+      const r = R0 + dr; if (r < g.av / 2 + hw * .6) continue;
+      const x = ax + r * Math.cos(base + da), y = ay + r * Math.sin(base + da);
+      const box = { l: x - hw, r: x + hw, t: y - hh, b: y + hh };
+      let cost = 0;
+      for (const q of obs) cost += area(box, q) * q.w;
+      cost += (Math.max(0, felt.l - box.l) + Math.max(0, box.r - felt.r) + Math.max(0, felt.t - box.t) + Math.max(0, box.b - felt.b)) * 40;
+      cost += Math.abs(da) * 30 + Math.abs(dr) * 1.5;
+      if (!best || cost < best.cost) best = { cost, x, y, box };
+    }
+    obs.push({ ...best.box, w: 2 });
+    el.style.left = best.x + "px"; el.style.top = best.y + "px";
+  });
 }
 function bar(cur) {
   if (S.phase === "bet" && cur) {
     const toCall = Math.min(S.currentBet - cur.bet, cur.stack);
-    const minTo = Math.min(S.currentBet + S.minRaise, cur.bet + cur.stack);
     const canRaise = cur.stack > toCall;
+    const callAllIn = toCall > 0 && toCall >= cur.stack;
     return `<div class="bar"><div class="in">
-      <div class="turnline"><b>${esc(cur.name)}</b> to act${toCall ? ` · ${money(toCall)} to call` : ""}</div>
-      <div class="rz" id="rz"><div class="row"><input id="rzv" type="number" inputmode="decimal" min="${minTo}" max="${cur.bet + cur.stack}" value="${minTo}"><button class="raise" onclick="doRaise()">Raise to</button></div>
-        <div class="quick"><button onclick="setRz(${minTo})">Min</button><button onclick="setRz(${S.currentBet + Math.round(pot() / 2)})">½ Pot</button><button onclick="setRz(${S.currentBet + pot()})">Pot</button><button onclick="setRz(${S.currentBet * 3 || S.bb * 3})">3x</button></div>
-        <div class="muted">Min raise to ${money(minTo)}</div></div>
-      <div class="acts"><button class="fold" onclick="act('fold')">Fold</button>
-        <button class="call" onclick="act('call')">${toCall ? "Call " + money(toCall) : "Check"}</button>
-        <button class="raise" onclick="toggleRz()" ${canRaise ? "" : "disabled"}>${S.currentBet ? "Raise" : "Bet"}</button></div>
-      <button class="allin" style="width:100%;margin-top:10px" onclick="act('allin')" ${cur.stack ? "" : "disabled"}>All in (${money(cur.stack)})</button>
-    </div></div>`;
+      <div class="who"><b>${esc(cur.name)}</b><span>${toCall ? `<strong>${money(toCall)}</strong> to call` : "Check or bet"}</span></div>
+      <div class="acts">
+        <button class="btn fold" onclick="act('fold')">Fold</button>
+        <button class="btn call" onclick="act('call')">${callAllIn ? "All in" : toCall ? "Call" : "Check"}${toCall ? `<small>${money(toCall)}</small>` : ""}</button>
+        <button class="btn raise" onclick="openRaise()" ${canRaise ? "" : "disabled"}>${S.currentBet ? "Raise" : "Bet"}<small>${ico("plus", "i")}</small></button>
+      </div></div></div>`;
   }
-  if (S.phase === "showdown") {
-    let h = `<div class="bar"><div class="in"><div class="turnline">Who won? Tap the winner (tap more than one to split)</div><div class="pots">`;
-    S.pots.forEach((pt, k) => {
-      h += `<div class="potcard"><b>${S.pots.length > 1 ? (k === 0 ? "Main pot" : "Side pot " + k) : "Pot"} · <span style="color:var(--gold)">${money(pt.amt)}</span></b><div class="pick">` +
-        pt.elig.map(i => `<button class="${(sel[k] || []).includes(i) ? "sel" : ""}" onclick="pick(${k},${i})">${esc(P()[i].name)}</button>`).join("") + `</div></div>`;
-    });
-    const ready = S.pots.every((_, k) => (sel[k] || []).length);
-    return h + `</div><button class="big" onclick="payPots()" ${ready ? "" : "disabled"}>Pay out</button></div></div>`;
-  }
-  if (S.phase === "done") return `<div class="bar"><div class="in"><button class="big" style="margin:0" onclick="snap();startHand()">Next hand ▶</button></div></div>`;
-  if (S.phase === "over") return `<div class="bar"><div class="in"><div class="turnline">Only one player has chips left.</div><button class="big" style="margin:0" onclick="newGame()">New game</button></div></div>`;
+  if (S.phase === "showdown") return `<div class="bar"><div class="in"><button class="btn primary wide" onclick="openShowdown()">Pick the winner</button></div></div>`;
+  if (S.phase === "done") return `<div class="bar"><div class="in"><button class="btn primary wide" onclick="snap();startHand()">Next hand ${ico("play")}</button></div></div>`;
+  if (S.phase === "over") return `<div class="bar"><div class="in"><div class="who"><b>Game over</b><span>One player has every chip</span></div><button class="btn primary wide" onclick="newGame()">New game</button></div></div>`;
   return "";
 }
+
+/* ---------- winner animation ---------- */
+function celebrate(winners, msg) {
+  toast(msg);
+  const potEl = $("#pot"); if (!potEl) return;
+  const from = potEl.getBoundingClientRect();
+  winners.forEach((wi, w) => {
+    const seat = $("#seat" + wi); if (!seat) return;
+    seat.classList.add("win");
+    const to = seat.getBoundingClientRect();
+    for (let k = 0; k < 7; k++) {
+      const c = document.createElement("span");
+      c.className = "chip fly " + ["g", "", "u", "e", "b"][k % 5];
+      c.style.left = from.left + from.width / 2 - 11 + "px"; c.style.top = from.top + from.height / 2 - 11 + "px";
+      document.body.appendChild(c);
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + 20 - (from.top + from.height / 2);
+      const a = c.animate([
+        { transform: "translate(0,0) scale(.6)", opacity: 0 },
+        { transform: `translate(${dx * .5 + (k - 3) * 10}px, ${dy * .5 - 40}px) scale(1.1)`, opacity: 1, offset: .5 },
+        { transform: `translate(${dx}px, ${dy}px) scale(.7)`, opacity: 0 }
+      ], { duration: 750, delay: k * 55 + w * 120, easing: "cubic-bezier(.22,1,.36,1)", fill: "both" });
+      a.onfinish = () => c.remove();
+    }
+  });
+}
+
+/* ---------- sheets ---------- */
+function openSheet(title, body) {
+  closeSheet(true);
+  const scrim = document.createElement("div"); scrim.className = "scrim"; scrim.onclick = () => closeSheet();
+  const sh = document.createElement("div"); sh.className = "sheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true"); sh.setAttribute("aria-label", title);
+  sh.innerHTML = `<div class="in"><div class="grab"></div><div class="sh"><h2>${title}</h2><button class="hbtn" onclick="closeSheet()" aria-label="Close">${ico("x")}</button></div>${body}</div>`;
+  document.body.append(scrim, sh);
+  requestAnimationFrame(() => { scrim.classList.add("on"); sh.classList.add("on"); });
+  const f = sh.querySelector("input, .btn.primary"); if (f) setTimeout(() => f.focus({ preventScroll: true }), 320);
+  return sh;
+}
+function closeSheet(instant) {
+  document.querySelectorAll(".sheet, .scrim").forEach(el => {
+    if (instant) return el.remove();
+    el.classList.remove("on"); setTimeout(() => el.remove(), 320);
+  });
+}
+addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+
+function openRaise() {
+  const cur = P()[S.turn];
+  const max = cur.bet + cur.stack;
+  const minTo = Math.min(S.currentBet + S.minRaise, max);
+  const p = pot();
+  const opts = [["Min", minTo], ["½ Pot", S.currentBet + Math.round(p / 2)], ["Pot", S.currentBet + p], ["All in", max]];
+  const sh = openSheet(S.currentBet ? "Raise to" : "Bet", `
+    <div class="rzamt num" id="rzA">${money(minTo)}</div>
+    <div class="rzsub">${esc(cur.name)} has ${money(cur.stack)} behind · min ${money(minTo)}</div>
+    <input type="range" id="rzR" min="${minTo}" max="${max}" step="${S.bb >= 1 ? 1 : .01}" value="${minTo}" aria-label="Amount">
+    <div class="quick">${opts.map(([l, v]) => `<button class="btn" onclick="setRz(${Math.min(max, Math.max(minTo, v))})">${l}</button>`).join("")}</div>
+    <label class="f" for="rzN">Or type an amount</label>
+    <input class="t num" id="rzN" type="number" inputmode="decimal" min="${minTo}" max="${max}" value="${minTo}">
+    <div class="gap"></div>
+    <button class="btn primary wide" id="rzGo" onclick="doRaise()">${S.currentBet ? "Raise to" : "Bet"} ${money(minTo)}</button>`);
+  const r = sh.querySelector("#rzR"), n = sh.querySelector("#rzN");
+  r.oninput = () => setRz(+r.value, true);
+  n.oninput = () => setRz(+n.value, false, true);
+}
+function setRz(v, fromRange, fromInput) {
+  const r = $("#rzR"), n = $("#rzN");
+  const min = +r.min, max = +r.max;
+  const c = Math.max(min, Math.min(max, v || 0));
+  if (!fromRange) r.value = c;
+  if (!fromInput) n.value = c;
+  const all = c >= max;
+  $("#rzA").textContent = money(c);
+  $("#rzGo").textContent = all ? `All in ${money(max)}` : `${S.currentBet ? "Raise to" : "Bet"} ${money(c)}`;
+  buzz(5);
+}
+function doRaise() {
+  const n = $("#rzN"), v = +n.value, cur = P()[S.turn];
+  if (v >= cur.bet + cur.stack) return act("allin");
+  if (!(v >= +n.min)) { toast("Min is " + money(+n.min)); return; }
+  act("raise", v);
+}
+function openShowdown() {
+  const body = S.pots.map((pt, k) => `<div class="potcard"><div class="ttl"><span>${S.pots.length > 1 ? (k === 0 ? "Main pot" : "Side pot " + k) : "Pot"}</span><span class="num">${money(pt.amt)}</span></div>
+      <div class="pick">${pt.elig.map(i => `<button class="pk" aria-pressed="${(sel[k] || []).includes(i)}" onclick="pick(${k},${i},this)"><span class="mini" style="--pc:${colorOf(i)}">${esc(initial(P()[i].name))}</span>${esc(P()[i].name)}</button>`).join("")}</div></div>`).join("");
+  openSheet("Who won?", `<p class="rzsub" style="text-align:left;margin:-4px 0 12px">Tap the winner. Tap two or more to split.</p>${body}<button class="btn primary wide" id="payBtn" onclick="payPots()" disabled>Pay out</button>`);
+  updatePay();
+}
+function pick(k, i, el) {
+  sel[k] = sel[k] || [];
+  sel[k] = sel[k].includes(i) ? sel[k].filter(x => x !== i) : [...sel[k], i];
+  el.setAttribute("aria-pressed", sel[k].includes(i)); buzz(8); updatePay();
+}
+function updatePay() { const b = $("#payBtn"); if (b) b.disabled = !S.pots.every((_, k) => (sel[k] || []).length); }
+
+function openMenu() {
+  openSheet("Table", `<div class="menu">
+    <button class="mi" onclick="editBlinds()">${ico("blinds")}Change blinds<span class="num" style="margin-left:auto;color:var(--dim)">${money(S.sb)}/${money(S.bb)}</span></button>
+    <button class="mi" onclick="addPlayer()">${ico("plus")}Add a player</button>
+    <button class="mi" onclick="showHistory()">${ico("list")}Hand history</button>
+    <button class="mi danger" onclick="newGame()">${ico("reset")}New game</button></div>`);
+}
+function showHistory() { openSheet("History", `<div class="hist">${S.log.length ? S.log.map(esc).join("<br>") : "Nothing yet."}</div>`); }
+function editBlinds() {
+  openSheet("Blinds", `<div class="two"><div><label class="f" for="bS">Small blind</label><input class="t num" id="bS" type="number" inputmode="decimal" value="${S.sb}"></div>
+    <div><label class="f" for="bB">Big blind</label><input class="t num" id="bB" type="number" inputmode="decimal" value="${S.bb}"></div></div>
+    <p class="rzsub" style="text-align:left">New blinds start next hand.</p><button class="btn primary wide" onclick="saveBlinds()">Save</button>`);
+}
+function saveBlinds() {
+  const sb = +$("#bS").value, bb = +$("#bB").value;
+  if (!(bb > 0 && sb >= 0 && sb <= bb)) return toast("Small blind must be 0 to the big blind");
+  snap(); S.sb = sb; S.bb = bb; log(`Blinds now ${money(sb)}/${money(bb)}`); save(); closeSheet(); render(); toast("Blinds updated");
+}
+function editPlayer(i) {
+  const p = P()[i], mid = S.phase === "bet" || S.phase === "showdown";
+  openSheet(esc(p.name), `<label class="f" for="eN">Name</label><input class="t" id="eN" value="${esc(p.name)}" autocomplete="off">
+    <label class="f" for="eS">Stack${mid ? " (chips not in the pot)" : ""}</label><input class="t num" id="eS" type="number" inputmode="decimal" value="${p.stack}">
+    <div class="gap"></div><div class="two"><button class="btn" onclick="$('#eS').value=(+$('#eS').value)+${S.setup?.stack || 100}">Rebuy +${money(S.setup?.stack || 100)}</button>
+    <button class="btn fold" onclick="removePlayer(${i})" ${mid ? "disabled" : ""}>Remove</button></div>
+    ${mid ? '<p class="rzsub" style="text-align:left">You can remove players between hands.</p>' : ""}
+    <div class="gap"></div><button class="btn primary wide" onclick="savePlayer(${i})">Save</button>`);
+}
+function savePlayer(i) {
+  const p = P()[i], name = $("#eN").value.trim(), st = +$("#eS").value;
+  if (!name) return toast("Name can't be empty");
+  if (!(st >= 0)) return toast("Stack must be 0 or more");
+  snap();
+  if (name !== p.name) log(`${p.name} is now ${name}`);
+  if (st !== p.stack) log(`${name} stack set to ${money(st)}`);
+  p.name = name; p.stack = st; if (st > 0 && S.phase !== "bet" && S.phase !== "showdown") p.out = false;
+  save(); closeSheet(); render();
+}
+function removePlayer(i) {
+  snap(); const p = P()[i];
+  P().splice(i, 1); if (S.dealer >= P().length) S.dealer = 0; else if (i < S.dealer) S.dealer--;
+  log(`${p.name} left`); save(); closeSheet(); render(); toast(`${p.name} removed`);
+}
+function addPlayer() {
+  openSheet("Add a player", `<label class="f" for="aN">Name</label><input class="t" id="aN" autocomplete="off" placeholder="Name">
+    <label class="f" for="aS">Buy-in</label><input class="t num" id="aS" type="number" inputmode="decimal" value="${S.setup?.stack || 100}">
+    <div class="gap"></div><button class="btn primary wide" onclick="saveNew()">Add to table</button>`);
+}
+function saveNew() {
+  const name = $("#aN").value.trim(), st = +$("#aS").value;
+  if (!name) return toast("Enter a name");
+  if (!(st > 0)) return toast("Buy-in must be more than 0");
+  const mid = S.phase === "bet" || S.phase === "showdown";
+  snap(); P().push({ name, stack: st, bet: 0, total: 0, folded: false, allIn: false, acted: false, out: mid });
+  log(`${name} joins${mid ? " next hand" : ""}`); save(); closeSheet(); render(); toast(`${name} joined${mid ? " (plays next hand)" : ""}`);
+}
+function undo() { if (!hist.length) return; S = JSON.parse(hist.pop()); sel = {}; closeSheet(true); save(); render(); toast("Undone"); buzz(); }
+function newGame() {
+  if (S.phase !== "setup" && !confirm("Start a new game? Current stacks will be lost.")) return;
+  closeSheet(true); S = { phase: "setup", setup: S.setup }; hist = []; save(); render();
+}
+
+/* ---------- setup ---------- */
 function renderSetup(app) {
   const d = (S && S.setup) || { names: ["Player 1", "Player 2", "Player 3", "Player 4"], stack: 100, sb: 1, bb: 2 };
   S = { phase: "setup", setup: d };
-  app.innerHTML = `<div class="wrap"><h1>Trap <span>Chips</span></h1><p class="muted">No chips? No problem. Track stacks, blinds, the dealer and the pot.</p>
-    <label>Players (in seat order)</label><div id="names">${d.names.map((n, i) => `<div class="setup-p"><input value="${esc(n)}" oninput="S.setup.names[${i}]=this.value"><button onclick="S.setup.names.splice(${i},1);render()">✕</button></div>`).join("")}</div>
-    <button class="ghost" style="width:100%" onclick="S.setup.names.push('Player '+(S.setup.names.length+1));render()">+ Add player</button>
-    <div class="row"><div class="grow"><label>Buy-in ($)</label><input type="number" inputmode="decimal" value="${d.stack}" oninput="S.setup.stack=+this.value"></div>
-      <div class="grow"><label>Small blind</label><input type="number" inputmode="decimal" value="${d.sb}" oninput="S.setup.sb=+this.value"></div>
-      <div class="grow"><label>Big blind</label><input type="number" inputmode="decimal" value="${d.bb}" oninput="S.setup.bb=+this.value"></div></div>
-    <button class="big" onclick="begin()">Start game</button></div>`;
+  app.innerHTML = `<div class="setup"><div class="in">
+    <div class="hero">
+      <svg class="bigchip" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#e9b949"/><circle cx="20" cy="20" r="18" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="5 9.1"/><circle cx="20" cy="20" r="11" fill="#c9952f" stroke="#fff" stroke-width="1.2"/><text x="20" y="24" text-anchor="middle" font-family="Unbounded, sans-serif" font-weight="900" font-size="10" fill="#fff">$</text></svg>
+      <h1>TRAP<em>CHIPS</em></h1>
+      <p>No chips? No problem. Stacks, blinds, dealer and the pot, all on one phone.</p>
+    </div>
+    <section class="card2"><h3>Players</h3><p class="rzsub" style="text-align:left;margin:0">In seat order, going around the table.</p>
+      <div id="names">${d.names.map((n, i) => `<div class="prow" style="--k:${i}"><span class="ava" style="--pc:${colorOf(i)}">${esc(initial(n))}</span>
+        <input class="t" value="${esc(n)}" aria-label="Player ${i + 1} name" oninput="S.setup.names[${i}]=this.value;this.previousElementSibling.textContent=initial(this.value)">
+        <button class="xbtn" onclick="S.setup.names.splice(${i},1);render()" aria-label="Remove player ${i + 1}">${ico("x")}</button></div>`).join("")}</div>
+      <button class="add" onclick="S.setup.names.push('Player '+(S.setup.names.length+1));render()">${ico("plus")}Add player</button>
+    </section>
+    <section class="card2"><h3>Money</h3>
+      <div class="three">
+        <div><label class="f" for="sS">Buy-in</label><input class="t num" id="sS" type="number" inputmode="decimal" value="${d.stack}" oninput="S.setup.stack=+this.value"></div>
+        <div><label class="f" for="sB">Small blind</label><input class="t num" id="sB" type="number" inputmode="decimal" value="${d.sb}" oninput="S.setup.sb=+this.value"></div>
+        <div><label class="f" for="bBl">Big blind</label><input class="t num" id="bBl" type="number" inputmode="decimal" value="${d.bb}" oninput="S.setup.bb=+this.value"></div>
+      </div>
+    </section>
+    <div class="gap"></div>
+    <button class="btn primary wide" onclick="begin()">Deal me in ${ico("play")}</button>
+  </div></div>`;
 }
 function begin() {
   const d = S.setup, names = d.names.map(n => n.trim()).filter(Boolean);
   if (names.length < 2) return toast("Need at least 2 players");
-  if (!(d.stack > 0 && d.bb > 0 && d.sb >= 0)) return toast("Check buy-in and blinds");
+  if (names.length > 10) return toast("Max 10 players");
+  if (!(d.stack > 0 && d.bb > 0 && d.sb >= 0 && d.sb <= d.bb)) return toast("Check the buy-in and blinds");
+  buzz(20);
   S = { setup: d, players: names.map(name => ({ name, stack: d.stack, bet: 0, total: 0, folded: false, allIn: false, acted: false, out: false })),
         sb: d.sb, bb: d.bb, dealer: 0, hand: 0, log: [], pots: [] };
   hist = []; startHand();
 }
-function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-function toggleRz() { $("#rz").classList.toggle("on"); const v = $("#rzv"); if (v) v.focus(); }
-function setRz(v) { const i = $("#rzv"); i.value = Math.max(+i.min, Math.min(+i.max, v)); }
-function doRaise() {
-  const i = $("#rzv"), v = +i.value, cur = P()[S.turn];
-  if (v >= cur.bet + cur.stack) return act("allin");
-  if (v < +i.min) return toast("Min raise to " + money(+i.min));
-  act("raise", v);
-}
-function pick(k, i) { sel[k] = sel[k] || []; sel[k] = sel[k].includes(i) ? sel[k].filter(x => x !== i) : [...sel[k], i]; render(); }
-function undo() { if (!hist.length) return; S = JSON.parse(hist.pop()); sel = {}; save(); render(); toast("Undone"); }
-function editBlinds() {
-  const sb = prompt("Small blind", S.sb); if (sb === null) return;
-  const bb = prompt("Big blind", S.bb); if (bb === null) return;
-  if (!(+bb > 0 && +sb >= 0)) return toast("Invalid blinds");
-  snap(); S.sb = +sb; S.bb = +bb; log(`Blinds now ${money(S.sb)}/${money(S.bb)} (next hand)`); save(); render();
-}
-function editPlayer(i) {
-  const p = P()[i];
-  const v = prompt(`${p.name}\nType a new stack amount to change it (rebuy),\na new name to rename,\nor "remove" to take them off the table:`, p.stack);
-  if (v === null || v.trim() === "") return;
-  snap();
-  if (v.trim().toLowerCase() === "remove") {
-    if (S.phase === "bet" || S.phase === "showdown") { hist.pop(); return toast("Remove them between hands"); }
-    P().splice(i, 1); if (S.dealer >= P().length) S.dealer = 0; else if (i < S.dealer) S.dealer--;
-    log(`${p.name} left`);
-  } else if (!isNaN(+v)) { p.stack = Math.max(0, +v); if (p.stack > 0) p.out = false; log(`${p.name} stack set to ${money(p.stack)}`); }
-  else { log(`${p.name} is now ${v.trim()}`); p.name = v.trim(); }
-  save(); render();
-}
-function addPlayer() {
-  const name = prompt("New player name"); if (!name) return;
-  const st = prompt("Their buy-in", S.setup?.stack || 100); if (st === null || !(+st > 0)) return;
-  snap(); P().push({ name: name.trim(), stack: +st, bet: 0, total: 0, folded: false, allIn: false, acted: false, out: S.phase === "bet" || S.phase === "showdown" });
-  log(`${name} joins${S.phase === "bet" ? " next hand" : ""}`); save(); render();
-}
-function newGame() { if (S.phase !== "setup" && !confirm("Start a new game? Current stacks will be lost.")) return; S = { phase: "setup", setup: S.setup }; hist = []; save(); render(); }
+
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (S && S.phase !== "setup") placeSeats(S.phase === "bet" ? P()[S.turn] : null); }, 100); });
 render();
 </script>
 </body>
