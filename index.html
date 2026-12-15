@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1410">
+<title>Trap Chips</title>
+<style>
+  :root { --bg:#0b1410; --felt:#123526; --felt2:#0e2a1e; --line:rgba(255,255,255,.08); --text:#eef3ee; --dim:#8fa699; --gold:#f2c14e; --red:#e5484d; --green:#3ecf8e; --blue:#4c8dff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height:100dvh; padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
+  button { font:inherit; color:inherit; border:0; border-radius:14px; padding:14px; background:#1d3a2c; cursor:pointer; font-weight:700; }
+  button:active { transform:scale(.97); }
+  button:disabled { opacity:.35; }
+  input { font:inherit; color:var(--text); background:#0f221a; border:1px solid var(--line); border-radius:12px; padding:12px; width:100%; }
+  .wrap { max-width:560px; margin:0 auto; padding:16px; }
+  h1 { margin:6px 0 14px; font-size:28px; letter-spacing:-.02em; }
+  h1 span { color:var(--gold); }
+  .muted { color:var(--dim); font-size:14px; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .grow { flex:1; }
+  label { display:block; font-size:13px; color:var(--dim); margin:12px 0 6px; }
+
+  /* top bar */
+  .top { position:sticky; top:0; z-index:5; background:linear-gradient(var(--bg) 70%, transparent); padding:12px 16px 18px; }
+  .potbox { max-width:560px; margin:0 auto; background:radial-gradient(120% 140% at 50% 0%, var(--felt), var(--felt2)); border:1px solid var(--line); border-radius:22px; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; }
+  .pot { font-size:34px; font-weight:800; color:var(--gold); line-height:1; }
+  .potlbl { font-size:12px; color:var(--dim); letter-spacing:.12em; text-transform:uppercase; }
+  .street { text-align:right; }
+  .street b { display:block; font-size:18px; }
+  .tools { max-width:560px; margin:10px auto 0; display:flex; gap:8px; }
+  .tools button { flex:1; padding:10px; font-size:14px; background:#13281e; }
+
+  /* players */
+  .players { display:grid; gap:10px; }
+  .p { display:flex; align-items:center; gap:12px; padding:14px; border-radius:18px; background:#102219; border:2px solid transparent; }
+  .p.turn { border-color:var(--gold); background:#1a2f20; box-shadow:0 0 0 4px rgba(242,193,78,.12); }
+  .p.folded { opacity:.4; }
+  .p.out { opacity:.25; }
+  .who { flex:1; min-width:0; }
+  .name { font-weight:800; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .stack { color:var(--dim); font-size:15px; }
+  .stack b { color:var(--text); }
+  .badges { display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; }
+  .bd { font-size:11px; font-weight:800; padding:3px 8px; border-radius:99px; letter-spacing:.04em; }
+  .bd.d { background:#fff; color:#000; }
+  .bd.sb { background:var(--blue); }
+  .bd.bb { background:var(--red); }
+  .bd.ai { background:var(--gold); color:#000; }
+  .bd.f { background:#333; }
+  .bet { min-width:76px; text-align:right; font-weight:800; font-size:18px; color:var(--gold); }
+  .bet small { display:block; color:var(--dim); font-size:11px; font-weight:600; }
+
+  /* action bar */
+  .bar { position:fixed; left:0; right:0; bottom:0; z-index:6; background:rgba(11,20,16,.96); backdrop-filter:blur(8px); border-top:1px solid var(--line); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .bar .in { max-width:560px; margin:0 auto; }
+  .acts { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:10px; }
+  .fold { background:#3a1517; color:#ffb4b6; }
+  .call { background:var(--green); color:#04150d; font-size:18px; }
+  .raise { background:var(--gold); color:#1a1200; }
+  .allin { background:#2a2410; color:var(--gold); }
+  .rz { display:none; margin-bottom:10px; }
+  .rz.on { display:block; }
+  .quick { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:8px 0; }
+  .quick button { padding:10px 4px; font-size:13px; background:#13281e; }
+  .turnline { text-align:center; font-weight:700; margin-bottom:10px; }
+  .turnline b { color:var(--gold); }
+
+  /* showdown */
+  .pots { display:grid; gap:12px; }
+  .potcard { background:#102219; border-radius:18px; padding:14px; border:1px solid var(--line); }
+  .pick { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .pick button { padding:10px 14px; background:#13281e; }
+  .pick button.sel { background:var(--gold); color:#000; }
+  .setup-p { display:flex; gap:8px; margin-bottom:8px; }
+  .setup-p button { padding:0 16px; background:#2a1416; }
+  .big { width:100%; padding:16px; font-size:18px; background:var(--gold); color:#1a1200; margin-top:16px; }
+  .ghost { background:#13281e; }
+  .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); background:var(--gold); color:#000; font-weight:800; padding:10px 16px; border-radius:99px; z-index:9; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.on { opacity:1; }
+  .log { margin-top:18px; font-size:13px; color:var(--dim); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const STREETS = ["Preflop", "Flop", "Turn", "River"];
+const KEY = "trapchips.v1";
+let S = load() || null;      // game state
+let hist = [];               // undo snapshots
+let sel = {};                // showdown selections per pot
+
+const $ = s => document.querySelector(s);
+const money = n => "$" + (Math.round(n * 100) / 100).toLocaleString();
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
+function snap() { hist.push(JSON.stringify(S)); if (hist.length > 80) hist.shift(); }
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 1600); }
+function log(t) { S.log.unshift(t); S.log = S.log.slice(0, 12); }
+
+/* ---------- helpers ---------- */
+const P = () => S.players;
+const inHand = p => !p.out && !p.folded;
+const canAct = p => inHand(p) && !p.allIn;
+const pot = () => P().reduce((a, p) => a + p.total, 0);
+function nextIdx(from, test) {
+  const n = P().length;
+  for (let k = 1; k <= n; k++) { const i = (from + k) % n; if (test(P()[i])) return i; }
+  return -1;
+}
+const needs = p => canAct(p) && (!p.acted || p.bet < S.currentBet);
+
+/* ---------- hand flow ---------- */
+function startHand() {
+  P().forEach(p => { p.out = p.stack <= 0; Object.assign(p, { bet: 0, total: 0, folded: false, allIn: false, acted: false }); });
+  const live = P().filter(p => !p.out);
+  if (live.length < 2) { S.phase = "over"; render(); return; }
+  S.dealer = S.hand === 0 && !P()[S.dealer]?.out ? S.dealer : nextIdx(S.dealer, p => !p.out);
+  S.hand++;
+  let sb, bb;
+  if (live.length === 2) { sb = S.dealer; bb = nextIdx(sb, p => !p.out); }
+  else { sb = nextIdx(S.dealer, p => !p.out); bb = nextIdx(sb, p => !p.out); }
+  S.sbIdx = sb; S.bbIdx = bb;
+  S.street = 0; S.currentBet = 0; S.minRaise = S.bb; S.phase = "bet";
+  put(sb, Math.min(S.sb, P()[sb].stack));
+  put(bb, Math.min(S.bb, P()[bb].stack));
+  S.currentBet = Math.max(S.bb, P()[sb].bet, P()[bb].bet);
+  P().forEach(p => (p.acted = false));
+  S.turn = nextIdx(bb, needs);
+  log(`Hand ${S.hand}: ${P()[S.dealer].name} deals. Blinds ${money(S.sb)}/${money(S.bb)}`);
+  if (S.turn === -1) advance(); else { save(); render(); }
+}
+function put(i, amt) {
+  const p = P()[i];
+  amt = Math.min(amt, p.stack);
+  p.stack -= amt; p.bet += amt; p.total += amt;
+  if (p.stack === 0) p.allIn = true;
+}
+function act(type, raiseTo) {
+  snap();
+  const p = P()[S.turn];
+  const toCall = S.currentBet - p.bet;
+  if (type === "fold") { p.folded = true; log(`${p.name} folds`); }
+  else if (type === "call") { put(S.turn, toCall); log(toCall > 0 ? `${p.name} calls ${money(Math.min(toCall, p.stack + toCall))}` : `${p.name} checks`); }
+  else { // raise or allin
+    const target = type === "allin" ? p.bet + p.stack : raiseTo;
+    const raiseBy = target - S.currentBet;
+    put(S.turn, target - p.bet);
+    if (p.bet > S.currentBet) {
+      if (raiseBy >= S.minRaise) { S.minRaise = raiseBy; P().forEach(q => { if (q !== p) q.acted = false; }); }
+      S.currentBet = p.bet;
+    }
+    log(p.allIn ? `${p.name} is ALL IN (${money(p.bet)})` : `${p.name} raises to ${money(p.bet)}`);
+  }
+  p.acted = true;
+  const left = P().filter(inHand);
+  if (left.length === 1) return winUncontested(left[0]);
+  const nxt = nextIdx(S.turn, needs);
+  if (nxt === -1) advance(); else { S.turn = nxt; save(); render(); }
+}
+function advance() {
+  // betting round done
+  const actors = P().filter(canAct);
+  if (S.street === 3 || actors.length < 2) {
+    if (actors.length < 2 && S.street < 3) log(`Run it out: no more betting`);
+    return showdown();
+  }
+  S.street++;
+  P().forEach(p => { p.bet = 0; p.acted = false; });
+  S.currentBet = 0; S.minRaise = S.bb;
+  S.turn = nextIdx(S.dealer, needs);
+  log(`--- ${STREETS[S.street]} ---`);
+  save(); render();
+}
+function winUncontested(w) {
+  const amt = pot();
+  w.stack += amt;
+  P().forEach(p => { p.bet = 0; p.total = 0; });
+  log(`${w.name} wins ${money(amt)}`);
+  toast(`${w.name} wins ${money(amt)}`);
+  S.phase = "done"; save(); render();
+}
+function buildPots() {
+  const levels = [...new Set(P().filter(inHand).map(p => p.total))].sort((a, b) => a - b);
+  const pots = []; let prev = 0;
+  levels.forEach(L => {
+    let amt = 0;
+    P().forEach(p => { amt += Math.max(0, Math.min(p.total, L) - Math.min(p.total, prev)); });
+    const elig = P().map((p, i) => i).filter(i => inHand(P()[i]) && P()[i].total >= L);
+    if (amt > 0) {
+      const last = pots[pots.length - 1];
+      if (last && last.elig.join() === elig.join()) last.amt += amt; else pots.push({ amt, elig });
+    }
+    prev = L;
+  });
+  // folded money above the top level goes to the top pot
+  const extra = P().reduce((a, p) => a + Math.max(0, p.total - prev), 0);
+  if (extra && pots.length) pots[pots.length - 1].amt += extra;
+  return pots;
+}
+function showdown() {
+  S.pots = buildPots();
+  // pots with one eligible player pay out right away (uncalled bets)
+  S.pots = S.pots.filter(pt => { if (pt.elig.length === 1) { P()[pt.elig[0]].stack += pt.amt; log(`${P()[pt.elig[0]].name} gets back ${money(pt.amt)}`); return false; } return true; });
+  P().forEach(p => (p.bet = 0));
+  sel = {};
+  if (!S.pots.length) { P().forEach(p => (p.total = 0)); S.phase = "done"; }
+  else S.phase = "showdown";
+  save(); render();
+}
+function payPots() {
+  snap();
+  S.pots.forEach((pt, k) => {
+    const ws = (sel[k] || []).slice().sort((a, b) => ((a - S.dealer + P().length) % P().length) - ((b - S.dealer + P().length) % P().length));
+    const share = Math.floor(pt.amt / ws.length), rem = pt.amt - share * ws.length;
+    ws.forEach((i, j) => (P()[i].stack += share + (j === 0 ? rem : 0)));
+    log(`${ws.map(i => P()[i].name).join(" & ")} win${ws.length > 1 ? "" : "s"} ${money(pt.amt)}`);
+  });
+  toast("Pot paid");
+  P().forEach(p => (p.total = 0));
+  S.pots = []; S.phase = "done"; save(); render();
+}
+
+/* ---------- UI ---------- */
+function render() {
+  const app = $("#app");
+  if (!S || S.phase === "setup") return renderSetup(app);
+  const cur = S.phase === "bet" ? P()[S.turn] : null;
+  const potAmt = S.phase === "showdown" ? S.pots.reduce((a, p) => a + p.amt, 0) : pot();
+  let h = `<div class="top"><div class="potbox"><div><div class="potlbl">Pot</div><div class="pot">${money(potAmt)}</div></div>
+    <div class="street"><span class="muted">Hand ${S.hand} · Blinds ${money(S.sb)}/${money(S.bb)}</span><b>${S.phase === "bet" ? STREETS[S.street] : S.phase === "showdown" ? "Showdown" : S.phase === "over" ? "Game over" : "Hand over"}</b></div></div>
+    <div class="tools"><button onclick="undo()" ${hist.length ? "" : "disabled"}>↶ Undo</button><button onclick="editBlinds()">Blinds</button><button onclick="addPlayer()">+ Player</button><button onclick="newGame()">New game</button></div></div>
+    <div class="wrap"><div class="players">`;
+  P().forEach((p, i) => {
+    const b = [];
+    if (i === S.dealer) b.push('<span class="bd d">DEALER</span>');
+    if (S.phase === "bet" && i === S.sbIdx) b.push('<span class="bd sb">SB</span>');
+    if (S.phase === "bet" && i === S.bbIdx) b.push('<span class="bd bb">BB</span>');
+    if (p.allIn && !p.folded && S.phase !== "done") b.push('<span class="bd ai">ALL IN</span>');
+    if (p.folded && S.phase !== "done") b.push('<span class="bd f">FOLDED</span>');
+    if (p.out) b.push('<span class="bd f">OUT</span>');
+    h += `<div class="p ${cur === p ? "turn" : ""} ${p.folded && S.phase !== "done" ? "folded" : ""} ${p.out ? "out" : ""}" onclick="editPlayer(${i})">
+      <div class="who"><div class="name">${esc(p.name)}</div><div class="stack">Stack <b>${money(p.stack)}</b></div><div class="badges">${b.join("")}</div></div>
+      <div class="bet">${p.bet ? money(p.bet) : ""}<small>${p.bet ? "bet" : ""}</small></div></div>`;
+  });
+  h += `</div><div class="log">${S.log.map(esc).join("<br>")}</div><p class="muted">Tap a player to rename, change their stack (rebuy) or remove them.</p></div>`;
+  app.innerHTML = h + bar(cur);
+}
+function bar(cur) {
+  if (S.phase === "bet" && cur) {
+    const toCall = Math.min(S.currentBet - cur.bet, cur.stack);
+    const minTo = Math.min(S.currentBet + S.minRaise, cur.bet + cur.stack);
+    const canRaise = cur.stack > toCall;
+    return `<div class="bar"><div class="in">
+      <div class="turnline"><b>${esc(cur.name)}</b> to act${toCall ? ` · ${money(toCall)} to call` : ""}</div>
+      <div class="rz" id="rz"><div class="row"><input id="rzv" type="number" inputmode="decimal" min="${minTo}" max="${cur.bet + cur.stack}" value="${minTo}"><button class="raise" onclick="doRaise()">Raise to</button></div>
+        <div class="quick"><button onclick="setRz(${minTo})">Min</button><button onclick="setRz(${S.currentBet + Math.round(pot() / 2)})">½ Pot</button><button onclick="setRz(${S.currentBet + pot()})">Pot</button><button onclick="setRz(${S.currentBet * 3 || S.bb * 3})">3x</button></div>
+        <div class="muted">Min raise to ${money(minTo)}</div></div>
+      <div class="acts"><button class="fold" onclick="act('fold')">Fold</button>
+        <button class="call" onclick="act('call')">${toCall ? "Call " + money(toCall) : "Check"}</button>
+        <button class="raise" onclick="toggleRz()" ${canRaise ? "" : "disabled"}>${S.currentBet ? "Raise" : "Bet"}</button></div>
+      <button class="allin" style="width:100%;margin-top:10px" onclick="act('allin')" ${cur.stack ? "" : "disabled"}>All in (${money(cur.stack)})</button>
+    </div></div>`;
+  }
+  if (S.phase === "showdown") {
+    let h = `<div class="bar"><div class="in"><div class="turnline">Who won? Tap the winner (tap more than one to split)</div><div class="pots">`;
+    S.pots.forEach((pt, k) => {
+      h += `<div class="potcard"><b>${S.pots.length > 1 ? (k === 0 ? "Main pot" : "Side pot " + k) : "Pot"} · <span style="color:var(--gold)">${money(pt.amt)}</span></b><div class="pick">` +
+        pt.elig.map(i => `<button class="${(sel[k] || []).includes(i) ? "sel" : ""}" onclick="pick(${k},${i})">${esc(P()[i].name)}</button>`).join("") + `</div></div>`;
+    });
+    const ready = S.pots.every((_, k) => (sel[k] || []).length);
+    return h + `</div><button class="big" onclick="payPots()" ${ready ? "" : "disabled"}>Pay out</button></div></div>`;
+  }
+  if (S.phase === "done") return `<div class="bar"><div class="in"><button class="big" style="margin:0" onclick="snap();startHand()">Next hand ▶</button></div></div>`;
+  if (S.phase === "over") return `<div class="bar"><div class="in"><div class="turnline">Only one player has chips left.</div><button class="big" style="margin:0" onclick="newGame()">New game</button></div></div>`;
+  return "";
+}
+function renderSetup(app) {
+  const d = (S && S.setup) || { names: ["Player 1", "Player 2", "Player 3", "Player 4"], stack: 100, sb: 1, bb: 2 };
+  S = { phase: "setup", setup: d };
+  app.innerHTML = `<div class="wrap"><h1>Trap <span>Chips</span></h1><p class="muted">No chips? No problem. Track stacks, blinds, the dealer and the pot.</p>
+    <label>Players (in seat order)</label><div id="names">${d.names.map((n, i) => `<div class="setup-p"><input value="${esc(n)}" oninput="S.setup.names[${i}]=this.value"><button onclick="S.setup.names.splice(${i},1);render()">✕</button></div>`).join("")}</div>
+    <button class="ghost" style="width:100%" onclick="S.setup.names.push('Player '+(S.setup.names.length+1));render()">+ Add player</button>
+    <div class="row"><div class="grow"><label>Buy-in ($)</label><input type="number" inputmode="decimal" value="${d.stack}" oninput="S.setup.stack=+this.value"></div>
+      <div class="grow"><label>Small blind</label><input type="number" inputmode="decimal" value="${d.sb}" oninput="S.setup.sb=+this.value"></div>
+      <div class="grow"><label>Big blind</label><input type="number" inputmode="decimal" value="${d.bb}" oninput="S.setup.bb=+this.value"></div></div>
+    <button class="big" onclick="begin()">Start game</button></div>`;
+}
+function begin() {
+  const d = S.setup, names = d.names.map(n => n.trim()).filter(Boolean);
+  if (names.length < 2) return toast("Need at least 2 players");
+  if (!(d.stack > 0 && d.bb > 0 && d.sb >= 0)) return toast("Check buy-in and blinds");
+  S = { setup: d, players: names.map(name => ({ name, stack: d.stack, bet: 0, total: 0, folded: false, allIn: false, acted: false, out: false })),
+        sb: d.sb, bb: d.bb, dealer: 0, hand: 0, log: [], pots: [] };
+  hist = []; startHand();
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function toggleRz() { $("#rz").classList.toggle("on"); const v = $("#rzv"); if (v) v.focus(); }
+function setRz(v) { const i = $("#rzv"); i.value = Math.max(+i.min, Math.min(+i.max, v)); }
+function doRaise() {
+  const i = $("#rzv"), v = +i.value, cur = P()[S.turn];
+  if (v >= cur.bet + cur.stack) return act("allin");
+  if (v < +i.min) return toast("Min raise to " + money(+i.min));
+  act("raise", v);
+}
+function pick(k, i) { sel[k] = sel[k] || []; sel[k] = sel[k].includes(i) ? sel[k].filter(x => x !== i) : [...sel[k], i]; render(); }
+function undo() { if (!hist.length) return; S = JSON.parse(hist.pop()); sel = {}; save(); render(); toast("Undone"); }
+function editBlinds() {
+  const sb = prompt("Small blind", S.sb); if (sb === null) return;
+  const bb = prompt("Big blind", S.bb); if (bb === null) return;
+  if (!(+bb > 0 && +sb >= 0)) return toast("Invalid blinds");
+  snap(); S.sb = +sb; S.bb = +bb; log(`Blinds now ${money(S.sb)}/${money(S.bb)} (next hand)`); save(); render();
+}
+function editPlayer(i) {
+  const p = P()[i];
+  const v = prompt(`${p.name}\nType a new stack amount to change it (rebuy),\na new name to rename,\nor "remove" to take them off the table:`, p.stack);
+  if (v === null || v.trim() === "") return;
+  snap();
+  if (v.trim().toLowerCase() === "remove") {
+    if (S.phase === "bet" || S.phase === "showdown") { hist.pop(); return toast("Remove them between hands"); }
+    P().splice(i, 1); if (S.dealer >= P().length) S.dealer = 0; else if (i < S.dealer) S.dealer--;
+    log(`${p.name} left`);
+  } else if (!isNaN(+v)) { p.stack = Math.max(0, +v); if (p.stack > 0) p.out = false; log(`${p.name} stack set to ${money(p.stack)}`); }
+  else { log(`${p.name} is now ${v.trim()}`); p.name = v.trim(); }
+  save(); render();
+}
+function addPlayer() {
+  const name = prompt("New player name"); if (!name) return;
+  const st = prompt("Their buy-in", S.setup?.stack || 100); if (st === null || !(+st > 0)) return;
+  snap(); P().push({ name: name.trim(), stack: +st, bet: 0, total: 0, folded: false, allIn: false, acted: false, out: S.phase === "bet" || S.phase === "showdown" });
+  log(`${name} joins${S.phase === "bet" ? " next hand" : ""}`); save(); render();
+}
+function newGame() { if (S.phase !== "setup" && !confirm("Start a new game? Current stacks will be lost.")) return; S = { phase: "setup", setup: S.setup }; hist = []; save(); render(); }
+render();
+</script>
+</body>
+</html>
